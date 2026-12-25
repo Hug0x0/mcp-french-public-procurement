@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Hug0x0/mcp-french-public-procurement",
   "title": "French Public Procurement",
-  "description": "French public procurement: contract awards (DECP), buyers, suppliers and datasets.",
+  "description": "French public tenders still open, recent contract awards (BOAMP, DECP), buyers and suppliers.",
   "repository": {
     "url": "https://github.com/Hug0x0/mcp-french-public-procurement",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "mcp-french-public-procurement",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       }
