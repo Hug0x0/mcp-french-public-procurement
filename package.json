@@ -1,6 +1,7 @@
 {
   "name": "mcp-french-public-procurement",
   "version": "0.1.0",
+  "mcpName": "io.github.Hug0x0/mcp-french-public-procurement",
   "description": "MCP server for French public procurement data: DECP, BOAMP discovery, buyers, suppliers, and SIRENE context.",
   "type": "module",
   "bin": {

@@ -10,6 +10,14 @@ Includes raw and curated DECP search, procurement dataset discovery, and supplie
 
 ## Install
 
+Requires Node.js 20+.
+
+```bash
+claude mcp add french-public-procurement -- npx -y mcp-french-public-procurement
+```
+
+From source:
+
 ```bash
 npm install
 npm run build
@@ -24,7 +32,7 @@ npm run dev
   "mcpServers": {
     "french-public-procurement": {
       "command": "npx",
-      "args": ["mcp-french-public-procurement"]
+      "args": ["-y", "mcp-french-public-procurement"]
     }
   }
 }
