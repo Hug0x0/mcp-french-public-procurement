@@ -2,11 +2,24 @@
 
 MCP server for French public procurement data: DECP, BOAMP discovery, buyers, suppliers, and SIRENE context.
 
+## What you can ask
+
+- "Which IT tenders are open in the Rhône, and when do they close?"
+- "Who recently won road works contracts in Indre-et-Loire?"
+- "What did the city of Lyon buy this year?"
+
 ## Tools
 
-Run the MCP and call `french_public_procurement_get_sources` first to inspect source coverage. This server also exposes domain-specific tools for the topic described above.
+| Tool | What it does |
+|---|---|
+| `french_public_procurement_open_tenders` | Tenders still open, soonest deadline first, with corrections and cancellations flagged |
+| `french_public_procurement_recent_awards` | Recent award notices by keyword, supplier, buyer or department |
+| `french_public_procurement_search_decp` | Awarded contracts by buyer, supplier and year, with amounts |
+| `french_public_procurement_search_decp_curated` | Awarded contracts by words of their description |
+| `french_public_procurement_search_datasets` | Procurement datasets on data.gouv.fr |
+| `french_public_procurement_build_supplier_watch` | Queries to monitor one supplier or buyer |
 
-Includes raw and curated DECP search, procurement dataset discovery, and supplier/buyer watch-plan helpers.
+No API key is needed. Small contracts may only be published on the buyer's own site.
 
 ## Install
 
@@ -46,6 +59,8 @@ npm run dev
 - BOAMP: https://www.boamp.fr/
 - SIRENE data on data.gouv.fr: https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/
 - data.gouv.fr API: https://doc.data.gouv.fr/api/reference/
+- DECP: https://data.economie.gouv.fr/explore/dataset/decp-2022-marches-valides/
+- Company search: https://recherche-entreprises.api.gouv.fr/
 
 ## Publishing
 

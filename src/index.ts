@@ -4,6 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { readFileSync } from 'node:fs';
+import { awards, contracts, openTenders } from './procurement.js';
 
 /** Version from package.json, which npm always ships next to dist/. */
 const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -77,9 +78,9 @@ function textFromHtml(html: string): string {
     .trim();
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
+async function fetchJson<T>(url: string, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
   const response = await fetch(url, {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       Accept: 'application/json,*/*',
       'User-Agent': `${CONFIG.name}/${VERSION} (+https://github.com/Hug0x0/${CONFIG.name})`,
@@ -182,55 +183,23 @@ server.tool(
 );
 
 
-server.tool('french_public_procurement_search_decp', 'Query the consolidated DECP public-procurement dataset on data.economie.gouv.fr.', {
-  buyer: z.string().optional().describe('Buyer/entity free-text search.'),
-  supplier: z.string().optional().describe('Supplier free-text search.'),
-  year: z.number().int().optional().describe('Publication/notification year when available.'),
+server.tool('french_public_procurement_search_decp', 'Search awarded public contracts (DECP) by buyer, supplier and year, newest first. Names are matched to company numbers.', {
+  buyer: z.string().optional().describe('Public buyer: name, SIREN or SIRET.'),
+  supplier: z.string().optional().describe('Supplier: name, SIREN or SIRET.'),
+  year: z.number().int().min(2010).max(2100).optional().describe('Notification year.'),
   limit: z.number().int().min(1).max(100).default(20),
-}, async ({ buyer, supplier, year, limit }) => {
-  try {
-    const where = [buyer ? `search('${buyer.replace(/'/g, "''")}')` : undefined, supplier ? `search('${supplier.replace(/'/g, "''")}')` : undefined, year ? `datenotification >= date'${year}-01-01' AND datenotification < date'${year + 1}-01-01'` : undefined].filter(Boolean).join(' AND ');
-    const data = await odsRecords('https://data.economie.gouv.fr', 'decp-v3-marches-valides', { where, limit });
-    return jsonResult({ source: 'data.economie.gouv.fr/decp-v3-marches-valides', query: { buyer, supplier, year, limit }, result: data });
-  } catch (error) {
-    return errorResult(error instanceof Error ? error.message : 'Failed to query DECP');
-  }
+}, async (search) => {
+  try { return jsonResult({ query: search, ...await contracts(search, fetchJson) }); }
+  catch (error) { return errorResult(error instanceof Error ? error.message : 'Failed to query DECP'); }
 });
 
-server.tool('french_public_procurement_search_decp_curated', 'Query DECP and return curated procurement fields instead of raw OpenDataSoft records.', {
-  query: z.string().optional().describe('Free-text search across the DECP record.'),
-  year: z.number().int().optional().describe('Notification year when available.'),
+server.tool('french_public_procurement_search_decp_curated', 'Search awarded public contracts (DECP) by words of their description and year, newest first.', {
+  query: z.string().optional().describe('Words of the contract description.'),
+  year: z.number().int().min(2010).max(2100).optional().describe('Notification year.'),
   limit: z.number().int().min(1).max(100).default(20),
-}, async ({ query, year, limit }) => {
-  try {
-    const where = [
-      query ? `search('${query.replace(/'/g, "''")}')` : undefined,
-      year ? `datenotification >= date'${year}-01-01' AND datenotification < date'${year + 1}-01-01'` : undefined,
-    ].filter(Boolean).join(' AND ');
-    const data = await odsRecords('https://data.economie.gouv.fr', 'decp-v3-marches-valides', { where, limit });
-    const rows = Array.isArray(data.results) ? data.results as Array<Record<string, unknown>> : [];
-    return jsonResult({
-      source: 'data.economie.gouv.fr/decp-v3-marches-valides',
-      query: { query, year, limit },
-      total_count: data.total_count,
-      contracts: rows.map((row) => ({
-        id: row.id,
-        object: row.objet ?? row.object,
-        amount_eur: row.montant ?? row.valeurglobale,
-        notification_date: row.datenotification,
-        publication_date: row.datepublicationdonnees,
-        procedure: row.procedure,
-        buyer_name: row.acheteur_nom ?? row.acheteur_id,
-        buyer_id: row.acheteur_id,
-        supplier_name: row.titulaire_denominationsociale ?? row.titulaire_denominationsociale_1,
-        supplier_id: row.titulaire_id ?? row.titulaire_id_1,
-        cpv: row.cpv ?? row.codecpv,
-        raw_keys_available: Object.keys(row).slice(0, 40),
-      })),
-    });
-  } catch (error) {
-    return errorResult(error instanceof Error ? error.message : 'Failed to query curated DECP');
-  }
+}, async (search) => {
+  try { return jsonResult({ query: search, ...await contracts(search, fetchJson) }); }
+  catch (error) { return errorResult(error instanceof Error ? error.message : 'Failed to query DECP'); }
 });
 
 server.tool('french_public_procurement_search_datasets', 'Search data.gouv.fr for public-procurement datasets such as DECP, BOAMP, concessions, buyers, and PLACE exports.', {
@@ -252,6 +221,28 @@ server.tool('french_public_procurement_build_supplier_watch', 'Build useful sour
   ],
   data_gouv_queries: [`DECP ${name}`, `BOAMP ${name}`, `SIRENE ${siret ?? name}`],
 }));
+
+server.tool('french_public_procurement_open_tenders', 'Find public tenders that are still open, soonest deadline first, by keyword, department, type and closing date. Flags corrected and cancelled notices.', {
+  query: z.string().optional().describe('Keywords in French, e.g. "informatique", "nettoyage".'),
+  department: z.string().regex(/^(\d{2,3}|2[abAB])$/).optional().describe('Department code, e.g. 69, 2A, 974.'),
+  type: z.enum(['works', 'supplies', 'services']).optional(),
+  closing_within_days: z.number().int().min(1).max(365).optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+}, async (search) => {
+  try { return jsonResult({ query: search, ...await openTenders(search, fetchJson) }); }
+  catch (error) { return errorResult(error instanceof Error ? error.message : 'Failed to search tenders'); }
+});
+
+server.tool('french_public_procurement_recent_awards', 'Find who recently won public contracts, from award notices published in BOAMP, by keyword, supplier, buyer or department.', {
+  query: z.string().optional(),
+  supplier: z.string().optional().describe('Winning company name.'),
+  buyer: z.string().optional().describe('Public buyer name.'),
+  department: z.string().regex(/^(\d{2,3}|2[abAB])$/).optional().describe('Department code, e.g. 69, 2A, 974.'),
+  limit: z.number().int().min(1).max(50).default(20),
+}, async (search) => {
+  try { return jsonResult({ query: search, ...await awards(search, fetchJson) }); }
+  catch (error) { return errorResult(error instanceof Error ? error.message : 'Failed to search awards'); }
+});
 
 
 async function main(): Promise<void> {
