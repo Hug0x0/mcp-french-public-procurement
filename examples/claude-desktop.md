@@ -5,7 +5,7 @@
   "mcpServers": {
     "french-public-procurement": {
       "command": "npx",
-      "args": ["mcp-french-public-procurement"]
+      "args": ["-y", "mcp-french-public-procurement"]
     }
   }
 }
